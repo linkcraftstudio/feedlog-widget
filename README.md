@@ -48,7 +48,7 @@ The package exports four functions. All return `void`; there is no instance or `
 | `createWidget(options: WidgetOptions)` | Initialize once per page. Repeated calls warn and are ignored. |
 | `openWidget()` | Open the feedback panel without changing launcher state or prompting for login. |
 | `closeWidget()` | Close the panel without destroying its iframe, clearing its draft or moving focus away from a host dialog. |
-| `updateWidget(options: WidgetDisplayOptions)` | Update theme, launcher placement/state or stacking order. It does not open or close the panel. |
+| `updateWidget(options: WidgetDisplayOptions)` | Update theme, language, launcher placement/state or stacking order. It does not open or close the panel. |
 
 Call `createWidget` first in normal integrations. Controls do not need to wait for initialization or iframe readiness: the last open/close instruction is retained and display updates merge by field. Calls before initialization are also retained but never initialize the SDK themselves. Server-side calls do nothing. A disabled workspace renders nothing, even after `openWidget()`.
 
@@ -61,6 +61,7 @@ Call `createWidget` first in normal integrations. Controls do not need to wait f
 | `auth.getToken` | Required with `auth`: `() => Promise<string \| null>`. Return a signed JWT or `null` when signed out. Throw for a temporary failure, which does not sign the visitor out. |
 | `auth.login` | Optional `() => void \| Promise<void>`. Opens your sign-in UI. Identity is checked again after it returns or settles. |
 | `theme` | `light`, `dark` or `auto` (default). `auto` follows the operating system. |
+| `locale` | `auto` (default), `en` or `zh`. More languages are coming; see [Language](#language). |
 | `launcher` | Optional fields listed below. Missing placement fields use dashboard defaults. |
 | `zIndex` | Integer from 0 to 2147483647; default **40**. Applies to the launcher and panel together. |
 | `embedPath` | Defaults to `/widget/embed`. A same-origin absolute path for a custom embed build; it cannot point to a different origin. |
@@ -81,6 +82,7 @@ createWidget({
 document.querySelector('#help')?.addEventListener('click', openWidget)
 
 updateWidget({ theme: 'dark' })
+updateWidget({ locale: 'zh' })
 updateWidget({ zIndex: 40 })
 updateWidget({ launcher: { alignment: 'left', bottomOffset: 80 } })
 updateWidget({ launcher: { state: 'tab' } })
@@ -91,7 +93,7 @@ closeWidget()
 updateWidget({ launcher: { state: 'hidden' } })
 ```
 
-`WidgetDisplayOptions` accepts only `theme`, `zIndex` and `launcher`. Updates merge individual fields, including fields inside `launcher`. Omitted and `undefined` fields retain their existing values. Invalid supplied display values throw `TypeError`. Updates do not change dashboard settings.
+`WidgetDisplayOptions` accepts only `theme`, `locale`, `zIndex` and `launcher`. Updates merge individual fields, including fields inside `launcher`. Omitted and `undefined` fields retain their existing values. Invalid supplied display values throw `TypeError`. Updates do not change dashboard settings.
 
 Launcher options:
 
@@ -104,7 +106,7 @@ Launcher options:
 
 There is no fixed offset limit. Placement is constrained to the viewport without changing configured values, and device safe-area insets are added automatically. Desktop and mobile share the same configuration.
 
-At initialization, saved visitor placement takes priority over SDK and dashboard defaults. An explicit runtime position update replaces that saved drag and preserves the other current placement fields. State, theme and z-index updates leave the position intact. Explicit state updates override the visitor's preference and are independent of the dashboard's visitor closing policy.
+At initialization, saved visitor placement takes priority over SDK and dashboard defaults. An explicit runtime position update replaces that saved drag and preserves the other current placement fields. State, theme, language and z-index updates leave the position intact. Explicit state updates override the visitor's preference and are independent of the dashboard's visitor closing policy.
 
 ### Theme and stacking order
 
@@ -113,6 +115,29 @@ At initialization, saved visitor placement takes priority over SDK and dashboard
 The iframe advertises live-theme support. With an older or custom embed that lacks it, the current shell and iframe theme are retained and the SDK logs a warning. The requested theme will apply to a subsequently created frame; the SDK never reloads an active frame just to change its theme.
 
 The default z-index is **40**, below common dialog layers such as `50`. Host stacking contexts still determine the final order. Override `zIndex` at initialization or through `updateWidget` when your application's layer scale differs.
+
+### Language
+
+`locale` sets the interface language of the launcher, the panel shell and the iframe content, at initialization or through `updateWidget`. Available since 0.2.0.
+
+| Value | Language |
+| --- | --- |
+| `auto` | Default. Follows the browser's language and falls back to English. |
+| `en` | English |
+| `zh` | Simplified Chinese |
+
+More languages are coming.
+
+```ts
+createWidget({ baseUrl: 'https://acme.feedlog.ai', locale: 'zh' })
+
+// Follow the host application's language selector.
+updateWidget({ locale: 'en' })
+```
+
+`updateWidget({ locale })` changes the language without reloading the frame. It preserves the conversation, draft, current view and open/closed state. The option covers interface text only: the Agent replies in the language the visitor writes in. The language is set through the SDK; there is no dashboard setting for it.
+
+The iframe advertises live-language support. With an older or custom embed that lacks it, the widget stays in that page's language and the SDK logs a warning.
 
 ## Launcher interaction
 
@@ -167,7 +192,7 @@ The SDK does only what cannot be done from inside a cross-origin iframe: render 
 
 A few invariants worth knowing if you are reading the source or debugging:
 
-- **Both ends validate origin and source.** Version-1 messages carry readiness, theme updates, page context and temporary resume state. Launcher state remains in the SDK. Unknown types are ignored for forward compatibility; an old iframe does not receive unsupported resume data.
+- **Both ends validate origin and source.** Version-1 messages carry readiness, theme and language updates, page context and temporary resume state. Launcher state remains in the SDK. Unknown types are ignored for forward compatibility; an old iframe does not receive unsupported resume data.
 - **The session token travels only in the URL fragment** (`#token=…`), never in a query string and never over `postMessage`. Fragments are not sent to the server, so the token stays out of access logs and `Referer` headers; the iframe wipes it from the address bar on load. The only way a new session reaches the iframe is by rebuilding it with a fresh fragment.
 - **The token cache is keyed by email.** A `null` from `getToken()` clears the cache immediately, and a different email discards it — so a shared computer never leaks one person's session to the next. A `401` triggers exactly one silent re-exchange before giving up.
 - **`auth-requested` always retries `getToken()` silently first** (the user may have signed in on another tab). Only `reason: 'user'` may then escalate to `auth.login()`; `reason: 'expired'` never opens a popup on its own.
@@ -189,6 +214,7 @@ Source layout:
 src/
   index.ts          public controls, single-call initialization and pending instructions
   display.ts        display defaults, partial updates and option validation
+  locale.ts         language resolution and the strings of the launcher and panel shell
   position.ts       visitor docking and viewport-constrained panel placement
   widget.ts         orchestration: boot, open/close, iframe lifecycle, postMessage dispatch
   auth.ts           the auth flow, with single-flight de-duplication
