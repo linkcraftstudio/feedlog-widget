@@ -72,7 +72,7 @@ async function settled() {
   await setImmediate()
 }
 
-test('live language switching uses trusted capability messages without rebuilding the frame', async () => {
+test('live language switching forwards requested tags verbatim without rebuilding the frame', async () => {
   const { widget, ui, message, sent } = harness(undefined, { locale: 'en' })
   await widget.open()
   widget.update({ locale: 'zh-CN' })
@@ -83,9 +83,13 @@ test('live language switching uses trusted capability messages without rebuildin
   assert.equal(ui.locale, 'zh')
   assert.equal(ui.isOpen, true)
   assert.equal(ui.mounts, 0)
-  assert.deepEqual(sent.find(item => item.message.type === 'set-locale')?.message.payload, { locale: 'zh' })
+  assert.deepEqual(sent.find(item => item.message.type === 'set-locale')?.message.payload, { locale: 'zh-CN' })
+  // Unknown / future locales are forwarded verbatim to the iframe while shell UI falls back to English.
+  widget.update({ locale: 'th-TH' })
+  assert.equal(ui.locale, 'en')
+  assert.deepEqual(sent.filter(item => item.message.type === 'set-locale').at(-1)?.message.payload, { locale: 'th-TH' })
   widget.update({ theme: 'dark' })
-  assert.equal(ui.locale, 'zh')
+  assert.equal(ui.locale, 'en')
 })
 
 test('automatic locale follows browser changes while an explicit host preference stays fixed', () => {

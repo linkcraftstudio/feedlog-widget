@@ -31,10 +31,8 @@ function offset(value: unknown): number {
 
 export function validateDisplay(options: WidgetDisplayOptions): void {
   if (options.locale !== undefined) {
-    if (typeof options.locale !== 'string' || !options.locale) throw new TypeError('[feedlog/widget] locale must be auto or a language tag')
-    if (options.locale !== 'auto') {
-      try { Intl.getCanonicalLocales(options.locale) }
-      catch { throw new TypeError('[feedlog/widget] locale must be auto or a language tag') }
+    if (typeof options.locale !== 'string' || !options.locale.trim() || options.locale.trim().length > 100) {
+      throw new TypeError('[feedlog/widget] locale must be auto or a non-empty language tag (max 100 chars)')
     }
   }
   const launcher = options.launcher

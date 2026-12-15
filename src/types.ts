@@ -32,7 +32,7 @@ export interface WidgetDisplayOptions {
   launcher?: LauncherOptions
   zIndex?: number
   theme?: WidgetTheme
-  /** UI language tag, or auto (default). Currently resolves to English or Chinese. */
+  /** UI language tag (forwarded verbatim to the embed iframe), or `auto` (default). */
   locale?: string
 }
 

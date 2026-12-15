@@ -61,7 +61,7 @@ Call `createWidget` first in normal integrations. Controls do not need to wait f
 | `auth.getToken` | Required with `auth`: `() => Promise<string \| null>`. Return a signed JWT or `null` when signed out. Throw for a temporary failure, which does not sign the visitor out. |
 | `auth.login` | Optional `() => void \| Promise<void>`. Opens your sign-in UI. Identity is checked again after it returns or settles. |
 | `theme` | `light`, `dark` or `auto` (default). `auto` follows the operating system. |
-| `locale` | `auto` (default), `en` or `zh`. More languages are coming; see [Language](#language). |
+| `locale` | `auto` (default), or any BCP-47 language tag (shell strings localize across 12 built-in languages and fall back to English while forwarding any tag to the iframe); see [Language](#language). |
 | `launcher` | Optional fields listed below. Missing placement fields use dashboard defaults. |
 | `zIndex` | Integer from 0 to 2147483647; default **40**. Applies to the launcher and panel together. |
 | `embedPath` | Defaults to `/widget/embed`. A same-origin absolute path for a custom embed build; it cannot point to a different origin. |
@@ -123,10 +123,10 @@ The default z-index is **40**, below common dialog layers such as `50`. Host sta
 | Value | Language |
 | --- | --- |
 | `auto` | Default. Follows the browser's language and falls back to English. |
-| `en` | English |
-| `zh` | Simplified Chinese |
+| `en`, `zh`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`, `it`, `vi` | Built-in shell & embed languages. |
+| Any language tag | Forwarded verbatim to the hosted iframe; launcher shell falls back to English when not one of the built-in shell languages. |
 
-More languages are coming.
+Since 0.3.0, unknown language tags are forwarded directly to the iframe without requiring an SDK upgrade.
 
 ```ts
 createWidget({ baseUrl: 'https://acme.feedlog.ai', locale: 'zh' })

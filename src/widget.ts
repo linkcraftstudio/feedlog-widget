@@ -8,7 +8,7 @@ import { readPosition, type DockedPosition } from './position'
 import type { AuthReason, InboundMessage, LauncherCloseBehavior, LauncherPlacement, LauncherState, WidgetDisplayOptions, WidgetOptions, WidgetTheme } from './types'
 import { WidgetUi } from './ui'
 import { UnreadTracker } from './unread'
-import { resolveLocale, type WidgetLanguage } from './locale'
+import { extractEmbedPathLocale, resolveLocale, type WidgetLanguage } from './locale'
 
 export interface BootOptions extends WidgetOptions {
   origin: string
@@ -65,9 +65,9 @@ export class Widget {
   private frameTheme: WidgetTheme = 'auto'
   private warnedTheme: WidgetTheme | undefined
   private canUpdateLocale = false
-  private frameLocale: WidgetLanguage = 'en'
-  private sentLocale: WidgetLanguage | undefined
-  private warnedLocale: WidgetLanguage | undefined
+  private frameLocaleRequest = 'auto'
+  private sentLocaleRequest: string | undefined
+  private warnedLocaleRequest: string | undefined
   private resumeState: unknown
   private stateSequence = 0
   private stateRequest: { id: string, resolve: (state: unknown) => void } | null = null
@@ -191,27 +191,33 @@ export class Widget {
     this.applyVisibility()
   }
 
-  private desiredLocale(): WidgetLanguage {
-    const request = this.display.locale ?? (this.options.embedPath.startsWith('/zh/') ? 'zh' : 'auto')
-    return resolveLocale(request, navigator.languages?.length ? navigator.languages : [navigator.language ?? 'en'])
+  private desiredLocaleRequest(): string {
+    return this.display.locale?.trim() || extractEmbedPathLocale(this.options.embedPath) || 'auto'
+  }
+
+  private resolveShellLocale(request: string): WidgetLanguage {
+    const languages = typeof navigator !== 'undefined' && navigator.languages?.length
+      ? navigator.languages
+      : [typeof navigator !== 'undefined' ? (navigator.language ?? 'en') : 'en']
+    return resolveLocale(request, languages)
   }
 
   private applyLocale(): void {
-    const language = this.desiredLocale()
+    const requested = this.desiredLocaleRequest()
     if (!this.ui.hasIframe) {
-      this.ui.setLocale(language)
+      this.ui.setLocale(this.resolveShellLocale(requested))
       return
     }
-    if (this.frameReady && this.canUpdateLocale && (language !== this.frameLocale || language !== this.sentLocale)) {
-      this.ui.frameWindow!.postMessage({ v: 1, type: 'set-locale', payload: { locale: language } }, this.options.origin)
-      this.frameLocale = language
-      this.sentLocale = language
+    if (this.frameReady && this.canUpdateLocale && (requested !== this.frameLocaleRequest || requested !== this.sentLocaleRequest)) {
+      this.ui.frameWindow!.postMessage({ v: 1, type: 'set-locale', payload: { locale: requested } }, this.options.origin)
+      this.frameLocaleRequest = requested
+      this.sentLocaleRequest = requested
     }
-    else if (this.frameReady && !this.canUpdateLocale && language !== this.frameLocale && language !== this.warnedLocale) {
+    else if (this.frameReady && !this.canUpdateLocale && requested !== this.frameLocaleRequest && requested !== this.warnedLocaleRequest) {
       console.warn('[feedlog/widget] this embed page does not support live language updates; keeping its current language')
-      this.warnedLocale = language
+      this.warnedLocaleRequest = requested
     }
-    this.ui.setLocale(this.frameLocale)
+    this.ui.setLocale(this.resolveShellLocale(this.frameLocaleRequest))
   }
 
   private applyTheme(): void {
@@ -315,10 +321,10 @@ export class Widget {
     this.frameReady = false
     this.canUpdateTheme = false
     this.canUpdateLocale = false
-    this.sentLocale = undefined
-    this.warnedLocale = undefined
-    this.frameLocale = this.desiredLocale()
-    this.ui.setLocale(this.frameLocale)
+    this.sentLocaleRequest = undefined
+    this.warnedLocaleRequest = undefined
+    this.frameLocaleRequest = this.desiredLocaleRequest()
+    this.ui.setLocale(this.resolveShellLocale(this.frameLocaleRequest))
     this.warnedTheme = undefined
     this.frameTheme = this.display.theme ?? 'auto'
     this.ui.setTheme(this.frameTheme)
@@ -334,7 +340,7 @@ export class Widget {
     const url = new URL(this.options.embedPath, this.options.baseUrl)
     url.searchParams.set('theme', this.frameTheme)
     // Explicit locale overrides a custom localized path; legacy paths keep working.
-    if (this.display.locale !== undefined) url.searchParams.set('locale', this.display.locale)
+    if (this.display.locale !== undefined) url.searchParams.set('locale', this.display.locale.trim())
     // The frame needs a concrete targetOrigin for its postMessage calls and
     // cannot derive one reliably: Firefox has no location.ancestorOrigins, and
     // the host's referrer-policy may strip the referrer.
@@ -374,7 +380,7 @@ export class Widget {
         this.frameReady = true
         this.canUpdateTheme = message.payload?.capabilities?.theme === true
         this.canUpdateLocale = message.payload?.capabilities?.locale === true
-        if (!this.canUpdateLocale) this.frameLocale = this.options.embedPath.startsWith('/zh/') ? 'zh' : 'en'
+        if (!this.canUpdateLocale) this.frameLocaleRequest = extractEmbedPathLocale(this.options.embedPath) ?? 'en'
         frame.postMessage({ v: 1, type: 'init', payload: {
           capabilities: { pageContext: true },
           ...(this.canResume && this.resumeState !== undefined ? { resumeState: this.resumeState } : {}),
