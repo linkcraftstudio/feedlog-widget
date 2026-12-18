@@ -126,6 +126,9 @@ const STYLES = `
   transition: opacity .16s ease, transform var(--launcher-duration) var(--launcher-ease);
 }
 .launcher > svg { width: 26px; height: 26px; opacity: 1; transform: scale(1); }
+.launcher > .icon-close,
+.launcher[aria-expanded="true"] > .icon-launcher { opacity: 0; transform: scale(.65); }
+.launcher[aria-expanded="true"]:not([data-state="tab"]) > .icon-close { opacity: 1; transform: scale(1); }
 .launcher[data-state="tab"] > svg { opacity: 0; transform: scale(.65); }
 .tab-label { writing-mode: vertical-rl; opacity: 0; transform: scale(.85); }
 .launcher[data-state="tab"] .tab-label { opacity: 1; transform: scale(1); }
@@ -311,7 +314,8 @@ iframe[hidden] { display: none; }
 }
 `
 
-const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9"/><path d="M12 15 12.4 12.05 17.35 4.5a1.25 1.25 0 0 1 2.1 1.36L14.5 13.4Z"/><path d="M7 13.5h3"/><path d="M7 17.5h4.5"/></svg>'
+const LAUNCHER_ICON = '<svg class="icon-launcher" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M 7.2,2.6 H 16.8 C 19.78,2.6 22.2,5.02 22.2,8.0 V 13.2 C 22.2,16.18 19.78,18.6 16.8,18.6 H 9.5 L 5.05,21.58 C 4.4,22.02 3.55,21.56 3.55,20.78 V 17.18 A 5.4,5.4 0 0 1 1.8,13.2 V 8.0 C 1.8,5.02 4.22,2.6 7.2,2.6 Z M 17.60,12.57 A 9.10,9.10 0 0 1 6.40,12.57 A 0.90,0.90 0 0 1 7.51,11.15 A 7.30,7.30 0 0 0 16.49,11.15 A 0.90,0.90 0 0 1 17.60,12.57 Z"/></svg>'
+const CLOSE_CHEVRON_ICON = '<svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
 
 export interface Branding {
   primary: string
@@ -401,7 +405,7 @@ export class WidgetUi {
     this.launcher.addEventListener('dragstart', event => event.preventDefault())
     this.launcher.addEventListener('contextmenu', (event) => { if (this.drag) event.preventDefault() })
     this.launcher.addEventListener('keydown', event => this.moveWithKeyboard(event))
-    this.launcher.innerHTML = ICON
+    this.launcher.innerHTML = LAUNCHER_ICON + CLOSE_CHEVRON_ICON
     this.tabLabel = el('span', 'tab-label')
     this.launcher.appendChild(this.tabLabel)
     this.badge = el('span', 'badge')
@@ -656,6 +660,7 @@ export class WidgetUi {
     this.layoutPanel()
     this.root.dataset.panelOpen = 'true'
     this.launcher.setAttribute('aria-expanded', 'true')
+    this.syncLauncherLabel()
     this.focusPanel()
   }
 
@@ -670,6 +675,7 @@ export class WidgetUi {
     this.panel.hidden = true
     this.root.dataset.panelOpen = 'false'
     this.launcher.setAttribute('aria-expanded', 'false')
+    this.syncLauncherLabel()
     if (restoreFocus && wasOpen && !this.root.hidden) {
       if (!this.launcher.hidden) this.launcher.focus({ preventScroll: true })
       else if (this.returnFocus?.isConnected) this.returnFocus.focus({ preventScroll: true })
@@ -717,7 +723,7 @@ export class WidgetUi {
     this.tabLabel.textContent = text.help
     this.launcher.title = text.dragTitle
     this.launcher.setAttribute('aria-description', text.dragDescription)
-    this.launcher.setAttribute('aria-label', this.launcher.dataset.state === 'tab' ? text.help : text.feedback)
+    this.syncLauncherLabel()
     const close = this.root.dataset.closeBehavior === 'hide' ? text.hide : text.minimize
     this.launcherClose.setAttribute('aria-label', close)
     this.launcherClose.title = close
@@ -734,7 +740,7 @@ export class WidgetUi {
     this.launcher.dataset.state = state
     this.root.dataset.closeBehavior = behavior
     this.launcher.hidden = state === 'hidden'
-    this.launcher.setAttribute('aria-label', state === 'tab' ? messages[this.language].help : messages[this.language].feedback)
+    this.syncLauncherLabel()
     this.launcherClose.hidden = this.launcher.hidden || state !== 'button' || behavior === 'none'
     const closeLabel = behavior === 'hide' ? messages[this.language].hide : messages[this.language].minimize
     this.launcherClose.setAttribute('aria-label', closeLabel)
@@ -742,6 +748,16 @@ export class WidgetUi {
     this.layoutPosition()
     if (before) this.animateLauncherFrom(before)
     else if (this.launcher.hidden) this.cancelLauncherMotion()
+  }
+
+  private syncLauncherLabel(): void {
+    const text = messages[this.language]
+    const label = this.launcher.dataset.state === 'tab'
+      ? text.help
+      : this.isOpen
+        ? text.close
+        : text.feedback
+    this.launcher.setAttribute('aria-label', label)
   }
 
   setHidden(hidden: boolean): void {
