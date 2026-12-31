@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FeedLog Script Integration Playground</title>
+  <style>
+    body { font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #111827; }
+    code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    button { padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; font-size: 13px; }
+    button:hover { background: #f9fafb; }
+    pre { background: #f9fafb; border: 1px solid #e5e7eb; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>FeedLog Hosted Script Playground</h1>
+  <p>Query params: <code>?mode=attr|queue|npm</code>, <code>&amp;baseUrl=http://localhost:3200</code>, <code>&amp;scriptUrl=/dist/widget.js</code>, <code>&amp;delay=800</code>, <code>&amp;theme=auto</code>, <code>&amp;locale=auto</code>.</p>
+  <div class="controls">
+    <button id="btn-open" type="button">FeedLog('open')</button>
+    <button id="btn-close" type="button">FeedLog('close')</button>
+    <button id="btn-dark" type="button">Theme: dark</button>
+    <button id="btn-light" type="button">Theme: light</button>
+    <button id="btn-zh" type="button">Locale: zh</button>
+    <button id="btn-en" type="button">Locale: en</button>
+    <button id="btn-tab" type="button">Launcher: tab</button>
+    <button id="btn-btn" type="button">Launcher: button</button>
+  </div>
+  <pre id="status">Booting…</pre>
+
+  <script>
+    const params = new URLSearchParams(location.search)
+    const mode = params.get('mode') || 'attr'
+    const baseUrl = params.get('baseUrl') || 'http://localhost:3200'
+    const delay = Number(params.get('delay') || 0)
+    const baseScriptUrl = params.get('scriptUrl') || '/dist/widget.js'
+    const scriptUrl = delay > 0 ? `${baseScriptUrl}${baseScriptUrl.includes('?') ? '&' : '?'}delay=${delay}` : baseScriptUrl
+    const theme = params.get('theme') || 'auto'
+    const locale = params.get('locale') || 'auto'
+    const status = document.getElementById('status')
+    const log = (msg) => { status.textContent += `\n${new Date().toISOString().slice(11, 23)} ${msg}` }
+    status.textContent = `mode=${mode} baseUrl=${baseUrl} scriptUrl=${scriptUrl}`
+
+    window.FeedLog = window.FeedLog || function () { (window.FeedLog.q = window.FeedLog.q || []).push(arguments) }
+
+    if (mode === 'queue') {
+      const s = document.createElement('script')
+      s.src = scriptUrl
+      s.async = true
+      document.head.appendChild(s)
+      window.FeedLog('init', { baseUrl, theme, locale })
+      log('queued FeedLog("init", ...) before script finished loading')
+    } else if (mode === 'npm') {
+      import('/dist/index.js').then(({ createWidget, openWidget, closeWidget, updateWidget }) => {
+        window.__npmApi = { createWidget, openWidget, closeWidget, updateWidget }
+        createWidget({ baseUrl, theme, locale, scriptUrl })
+        log('called createWidget() via thin ESM loader /dist/index.js')
+      })
+    } else {
+      const s = document.createElement('script')
+      s.src = scriptUrl
+      s.async = true
+      s.dataset.baseUrl = baseUrl
+      s.dataset.theme = theme
+      s.dataset.locale = locale
+      document.head.appendChild(s)
+      log('injected declarative <script data-base-url=...>')
+    }
+
+    document.getElementById('btn-open').addEventListener('click', () => window.FeedLog('open'))
+    document.getElementById('btn-close').addEventListener('click', () => window.FeedLog('close'))
+    document.getElementById('btn-dark').addEventListener('click', () => window.FeedLog('update', { theme: 'dark' }))
+    document.getElementById('btn-light').addEventListener('click', () => window.FeedLog('update', { theme: 'light' }))
+    document.getElementById('btn-zh').addEventListener('click', () => window.FeedLog('update', { locale: 'zh' }))
+    document.getElementById('btn-en').addEventListener('click', () => window.FeedLog('update', { locale: 'en' }))
+    document.getElementById('btn-tab').addEventListener('click', () => window.FeedLog('update', { launcher: { state: 'tab' } }))
+    document.getElementById('btn-btn').addEventListener('click', () => window.FeedLog('update', { launcher: { state: 'button' } }))
+  </script>
+</body>
+</html>

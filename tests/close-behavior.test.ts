@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { closeBehavior, launcherState, restoredLauncherState } from '../src/display'
+import { closeBehavior, launcherState, restoredLauncherState } from '../shared/display'
 
 test('the dashboard controls closing without requiring a host recovery entry', () => {
   assert.equal(closeBehavior('hide'), 'hide')

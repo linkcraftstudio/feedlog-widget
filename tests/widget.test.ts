@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
-import { Widget } from '../src/widget'
-import { sessionStore } from '../src/storage'
-import type { WidgetUi } from '../src/ui'
-import type { LauncherCloseBehavior, LauncherState, WidgetAuth, WidgetOptions } from '../src/types'
-import { readPosition, type DockedPosition } from '../src/position'
+import { Widget } from '../packages/widget-runtime/src/widget'
+import { sessionStore } from '../packages/widget-runtime/src/storage'
+import type { WidgetUi } from '../packages/widget-runtime/src/ui'
+import type { LauncherCloseBehavior, LauncherState, WidgetAuth, WidgetOptions } from '../shared/types'
+import { readPosition, type DockedPosition } from '../packages/widget-runtime/src/position'
 
 type FrameMessage = { v: number, type: string, payload?: Record<string, unknown> }
 

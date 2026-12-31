@@ -1,54 +1,20 @@
 {
-  "name": "@feedlog/widget",
-  "version": "0.4.0",
-  "description": "Embeddable feedback widget for FeedLog with zero runtime dependencies.",
+  "name": "feedlog-widget-workspace",
+  "private": true,
   "type": "module",
-  "sideEffects": false,
-  "license": "MIT",
-  "author": "canghai118 <3394863+canghai118@users.noreply.github.com>",
-  "homepage": "https://github.com/linkcraftstudio/feedlog-widget#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/linkcraftstudio/feedlog-widget.git"
-  },
-  "bugs": {
-    "url": "https://github.com/linkcraftstudio/feedlog-widget/issues"
-  },
-  "keywords": [
-    "feedlog",
-    "feedback",
-    "widget",
-    "embed",
-    "sdk"
-  ],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
-  "main": "./dist/index.js",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "files": [
-    "dist"
-  ],
   "engines": {
     "node": ">=18"
   },
-  "publishConfig": {
-    "access": "public"
-  },
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
+    "build": "pnpm -r --workspace-concurrency=2 run build",
+    "build:widget": "pnpm --filter @feedlog/widget run build",
+    "build:runtime": "pnpm --filter @feedlog/widget-runtime run build",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "size": "node scripts/size.mjs",
     "build:demo": "node scripts/build-demo.mjs",
     "demo": "node scripts/build-demo.mjs && node scripts/serve-demo.mjs",
-    "dev:demo": "node scripts/dev-demo.mjs",
-    "prepublishOnly": "npm run build"
+    "dev:demo": "node scripts/dev-demo.mjs"
   },
   "devDependencies": {
     "tsup": "^8.5.0",

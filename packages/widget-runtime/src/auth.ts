@@ -2,7 +2,7 @@ import { exchange } from './api'
 import { emailFromJwt } from './jwt'
 import { clearLoginPending, markLoginPending } from './login-marker'
 import type { SessionCache } from './session-cache'
-import type { Session, WidgetAuth } from './types'
+import type { Session, WidgetAuth } from '../../../shared/types'
 
 export interface ResolveOptions {
   /** Escalate to `auth.login()` when a silent `getToken()` still comes back null. */

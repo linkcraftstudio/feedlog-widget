@@ -1,9 +1,9 @@
-import type { LauncherCloseBehavior, LauncherPlacement, LauncherState, WidgetDisplayOptions } from './types'
+import type { LauncherCloseBehavior, LauncherPlacement, LauncherState, ResolvedLauncherPlacement, WidgetDisplayOptionsBase } from './types'
 
 // Leave room for host dialogs that start at z-index 50.
 export const DEFAULT_WIDGET_Z_INDEX = 40
 
-export function mergeDisplay(current: WidgetDisplayOptions, update: WidgetDisplayOptions): WidgetDisplayOptions {
+export function mergeDisplay(current: WidgetDisplayOptionsBase, update: WidgetDisplayOptionsBase): WidgetDisplayOptionsBase {
   return {
     theme: update.theme ?? current.theme,
     locale: update.locale ?? current.locale,
@@ -15,7 +15,7 @@ export function mergeDisplay(current: WidgetDisplayOptions, update: WidgetDispla
   }
 }
 
-export function placement(input?: Partial<LauncherPlacement>): LauncherPlacement {
+export function placement(input?: Partial<LauncherPlacement>): ResolvedLauncherPlacement {
   return {
     alignment: input?.alignment === 'left' ? 'left' : 'right',
     bottomOffset: offset(input?.bottomOffset),
@@ -29,7 +29,7 @@ function offset(value: unknown): number {
     : 20
 }
 
-export function validateDisplay(options: WidgetDisplayOptions): void {
+export function validateDisplay(options: WidgetDisplayOptionsBase): void {
   if (options.locale !== undefined) {
     if (typeof options.locale !== 'string' || !options.locale.trim() || options.locale.trim().length > 100) {
       throw new TypeError('[feedlog/widget] locale must be auto or a non-empty language tag (max 100 chars)')

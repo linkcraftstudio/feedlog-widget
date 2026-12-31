@@ -1,14 +1,15 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: { index: 'src/index.ts' },
   format: ['esm'],
   target: 'es2020',
+  tsconfig: '../../tsconfig.json',
   dts: true,
-  clean: true,
+  clean: false,
   minify: true,
   treeshake: true,
-  // The SDK runs on the customer's page and must never pull in a dependency.
+  // Inline shared validation/types so the published package stays zero-dependency.
   external: [],
   outExtension: () => ({ js: '.js' }),
 })

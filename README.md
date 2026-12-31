@@ -1,58 +1,105 @@
 # @feedlog/widget
 
-Host-side SDK for the [FeedLog](https://github.com/linkcraftstudio/feedlog) AI support and feedback widget. Zero runtime dependencies, ESM-only, with styles isolated inside a Shadow DOM.
+Host-side SDK and hosted browser runtime for the [FeedLog](https://github.com/linkcraftstudio/feedlog) AI support and feedback widget. Zero runtime dependencies, with styles isolated inside a Shadow DOM.
 
-## Install
+## Quick start (hosted `<script>` — recommended)
+
+### Guest mode (one line)
+
+Products without user accounts can drop in a single `<script>` tag (enable **Guest posting** in your FeedLog workspace):
+
+```html
+<!-- FeedLog Cloud -->
+<script
+  src="https://cdn.feedlog.ai/widget.js"
+  data-base-url="https://acme.feedlog.ai"
+  async
+></script>
+
+<!-- Self-hosted FeedLog -->
+<script
+  src="https://feedback.example.com/widget.js"
+  data-base-url="https://feedback.example.com"
+  async
+></script>
+```
+
+Optional declarative attributes:
+
+| Attribute | Values | Description |
+| --- | --- | --- |
+| `data-base-url` | URL (required for auto-init) | Your FeedLog workspace URL. |
+| `data-theme` | `auto` \| `light` \| `dark` | Color scheme (default `auto`). |
+| `data-locale` | `auto` or BCP-47 tag | UI language tag (default `auto`). |
+| `data-z-index` | `0`–`2147483647` | Stacking order (default `40`). |
+| `data-launcher` | `button` \| `tab` \| `hidden` | Initial launcher state. |
+
+### Signed-in users (Product SSO) and runtime controls
+
+Omit `data-base-url` from the `<script>` tag and use the async `window.FeedLog` command queue so calls work even before `widget.js` finishes downloading:
+
+```html
+<script>
+  window.FeedLog = window.FeedLog || function () { (window.FeedLog.q = window.FeedLog.q || []).push(arguments); };
+</script>
+<script src="https://cdn.feedlog.ai/widget.js" async></script>
+<script>
+  FeedLog('init', {
+    baseUrl: 'https://acme.feedlog.ai',
+    auth: {
+      getToken: async () => {
+        const res = await fetch('/api/feedlog-token');
+        if (res.status === 401) return null;
+        if (!res.ok) throw new Error('Could not fetch the FeedLog token');
+        return (await res.json()).token ?? null;
+      },
+      login: () => new Promise((resolve) => {
+        openYourLoginModal({ onClose: resolve });
+      }),
+    },
+    theme: 'auto',
+  });
+</script>
+```
+
+Commands map 1:1 to the npm API:
+
+- `FeedLog('init', options)`
+- `FeedLog('open')`
+- `FeedLog('close')`
+- `FeedLog('update', options)`
+
+## Install via npm (thin typed loader)
+
+For TypeScript projects that prefer module imports, install `@feedlog/widget`. The npm entry (`dist/index.js`, ~0.8 KB gzip) is a thin loader that validates `baseUrl`/`scriptUrl`, forwards all options untouched through `window.FeedLog`, and loads the hosted `widget.js` automatically — so UI, shell, and option updates roll out without future npm upgrades.
 
 ```bash
 pnpm add @feedlog/widget
 ```
 
-## Quick start
-
-Products without user accounts can mount the widget in guest mode (enable **Guest posting** in your FeedLog workspace):
-
 ```ts
-import { createWidget } from '@feedlog/widget'
+import { createWidget, openWidget, closeWidget, updateWidget } from '@feedlog/widget'
 
 createWidget({
   baseUrl: 'https://acme.feedlog.ai',
-})
-```
-
-To authenticate signed-in users via FeedLog **Product SSO**, pass `auth`:
-
-```ts
-import { createWidget } from '@feedlog/widget'
-
-createWidget({
-  baseUrl: 'https://acme.feedlog.ai',
-  auth: {
-    getToken: async () => {
-      const res = await fetch('/api/feedlog-token')
-      if (!res.ok) throw new Error('Could not fetch the FeedLog token')
-      return (await res.json()).token ?? null
-    },
-    login: () => new Promise<void>((resolve) => {
-      openYourLoginModal({ onClose: resolve })
-    }),
-  },
   theme: 'auto',
 })
 ```
 
-When `auth.login()` returns a `Promise`, the SDK hides the widget until that Promise settles (including cancellation or rejection), then rechecks identity via `getToken()`. Returning `void` keeps the widget visible and rechecks identity immediately.
+By default, `feedlog.ai` and `*.feedlog.ai` workspaces load `https://cdn.feedlog.ai/widget.js`, while self-hosted and custom-domain workspaces load `${origin}/widget.js` (no external CDN requests). Pass `scriptUrl` to override the script URL explicitly.
+
+> **CSP note**: If your site enforces a strict `Content-Security-Policy` `script-src`, allow `https://cdn.feedlog.ai` (or your self-hosted FeedLog origin).
 
 ## Public API
 
-All four functions return `void`. Calls on the server are safe no-ops; calls made before `createWidget()` finishes loading are queued and applied once ready. A disabled workspace renders nothing.
+All four functions return `void`. Calls on the server are safe no-ops; calls made before `widget.js` finishes loading are queued and replayed in order. A disabled workspace renders nothing.
 
-| Function | Description |
-| --- | --- |
-| `createWidget(options)` | Initialize once per page. Subsequent calls warn and are ignored. |
-| `openWidget()` | Open the widget panel without changing launcher state or prompting for login. |
-| `closeWidget()` | Close the panel while preserving the active conversation and draft. |
-| `updateWidget(options)` | Update `theme`, `locale`, `launcher`, or `zIndex` without reloading the panel. |
+| Function | Global command | Description |
+| --- | --- | --- |
+| `createWidget(options)` | `FeedLog('init', options)` | Initialize once per page. Subsequent calls warn and are ignored. |
+| `openWidget()` | `FeedLog('open')` | Open the widget panel without changing launcher state or prompting for login. |
+| `closeWidget()` | `FeedLog('close')` | Close the panel while preserving the active conversation and draft. |
+| `updateWidget(options)` | `FeedLog('update', options)` | Update `theme`, `locale`, `launcher`, or `zIndex` without reloading the panel. |
 
 ### `WidgetOptions`
 
@@ -65,9 +112,10 @@ All four functions return `void`. Calls on the server are safe no-ops; calls mad
 | `launcher` | `LauncherOptions` | Optional placement and visibility overrides. |
 | `zIndex` | `number` | Stacking order (`0`–`2147483647`); defaults to `40`. |
 | `embedPath` | `string` | Same-origin path for the embed page; defaults to `'/widget/embed'`. |
+| `scriptUrl` | `string` | Optional override URL for the hosted `widget.js` runtime. |
 | `onUnreadChange` | `(count: number) => void` | Callback invoked when the unread count changes. |
 
-`baseUrl`, `auth`, `embedPath`, and `onUnreadChange` are initialization-only.
+`baseUrl`, `auth`, `embedPath`, `scriptUrl`, and `onUnreadChange` are initialization-only.
 
 ### `LauncherOptions`
 
@@ -78,64 +126,23 @@ All four functions return `void`. Calls on the server are safe no-ops; calls mad
 | `sideOffset` | non-negative safe integer | Distance from the side edge in CSS pixels (default `20`). |
 | `state` | `'button' \| 'tab' \| 'hidden'` | Show the floating button, edge Help tab, or hide the launcher. |
 
-## Common usage
+### Configuration precedence
 
-### Custom entry button
+From highest to lowest:
 
-Hide the default floating launcher and open the panel from your own UI:
+1. Runtime `updateWidget(options)` / `FeedLog('update', options)` (including calls queued before `widget.js` loads).
+2. Programmatic `createWidget(options)` / `FeedLog('init', options)` (takes precedence over `<script data-base-url>` if both are present).
+3. Declarative `<script data-*>` attributes.
+4. Workspace dashboard defaults and built-in SDK defaults.
 
-```ts
-import { createWidget, openWidget } from '@feedlog/widget'
+## Packages
 
-createWidget({
-  baseUrl: 'https://acme.feedlog.ai',
-  launcher: { state: 'hidden' },
-})
+This repository is a pnpm workspace publishing two zero-dependency packages with independent release cycles:
 
-document.querySelector('#help')?.addEventListener('click', openWidget)
-```
-
-### Runtime display updates
-
-`updateWidget()` merges provided fields (including individual fields inside `launcher`) without reloading the active conversation or modifying workspace dashboard settings. Invalid values throw `TypeError`.
-
-```ts
-import { closeWidget, updateWidget } from '@feedlog/widget'
-
-updateWidget({ theme: 'dark' })
-updateWidget({ locale: 'zh' })
-updateWidget({ zIndex: 60 })
-updateWidget({ launcher: { alignment: 'left', bottomOffset: 80 } })
-updateWidget({ launcher: { state: 'tab' } })
-
-// Close the panel when opening a host dialog; control launcher visibility separately.
-closeWidget()
-```
-
-### Language
-
-The SDK shell localizes across 12 built-in languages (`en`, `zh`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`, `it`, `vi`) and falls back to English for other tags, while forwarding any supplied language tag verbatim to the hosted embed page.
-
-## Authentication (Product SSO)
-
-`auth.getToken()` should return a short-lived HS256 JWT signed on **your backend** using the SSO secret from **Developer → SSO** in FeedLog, or `null` when signed out. Never expose the SSO secret in browser code. Throw on transient network errors so the SDK does not sign the visitor out.
-
-| Claim | Required | Description |
+| Package | Directory | Purpose |
 | --- | --- | --- |
-| `email` | Yes | Unique customer identity key. |
-| `exp` | Yes | Expiration timestamp (at most 24 hours; 1 hour recommended). |
-| `name` | No | Display name. |
-| `picture` | No | Avatar URL. |
-
-## Behavior & privacy notes
-
-- **Launcher & layout**: Visitors can drag the launcher to reposition it, and collapse or hide it according to your workspace closing policy. Dragged position and collapsed state persist per browser tab (`sessionStorage`); hiding applies to the current page load only. Panel placement adapts automatically to desktop and mobile viewports.
-- **Page context**: When sending a message, the SDK shares only the current page pathname, `document.title`, and `<meta name="description">` with the FeedLog Agent to improve answer relevance. Query parameters, URL fragments, and page content are never collected.
-- **Browser support**: Current evergreen browsers (Chrome, Firefox, Safari, Edge) supporting ES2020, Shadow DOM, `fetch`, and Web Storage.
-
-## TypeScript
-
-Type declarations are bundled with the package. Root exports include `WidgetOptions`, `WidgetDisplayOptions`, `LauncherOptions`, `LauncherPlacement`, `LauncherState`, `WidgetAuth`, and `WidgetTheme`.
+| [`@feedlog/widget`](./packages/widget) | `packages/widget` | Thin TypeScript/ESM client loader (~0.8 KB gzip) for host applications. Rarely needs updates once on `1.x`. |
+| [`@feedlog/widget-runtime`](./packages/widget-runtime) | `packages/widget-runtime` | Standalone hosted browser IIFE bundle (`dist/widget.js`, ~13 KB brotli) consumed by FeedLog OSS (`GET /widget.js`) and CDN deployments. |
 
 ## Development
 
@@ -143,9 +150,9 @@ Type declarations are bundled with the package. Root exports include `WidgetOpti
 pnpm install
 pnpm typecheck
 pnpm test
-pnpm build        # dist/index.js + dist/index.d.ts
-pnpm size         # report bundle size
-pnpm demo         # serve local playground against a FeedLog instance
+pnpm build        # builds @feedlog/widget and @feedlog/widget-runtime
+pnpm size         # reports raw/gzip/brotli sizes for both artifacts
+pnpm demo         # serves demo-host.html, script-host.html, /dist/widget.js, and /dist/index.js
 ```
 
 ## License

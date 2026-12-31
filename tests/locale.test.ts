@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { extractEmbedPathLocale, messages, resolveLocale } from '../src/locale'
-import { mergeDisplay, validateDisplay } from '../src/display'
+import { extractEmbedPathLocale, messages, resolveLocale } from '../packages/widget-runtime/src/locale'
+import { mergeDisplay, validateDisplay } from '../shared/display'
 
 test('automatic language resolves supported shell translations and distinguishes Traditional Chinese', () => {
   assert.equal(resolveLocale(undefined, ['zh-CN', 'en-US']), 'zh')

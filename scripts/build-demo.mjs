@@ -1,11 +1,9 @@
 // Regenerates the inlined SDK inside playground/demo-host.html.
 //
-// The demo must be a single self-contained HTML file that opens with no build
-// step. The SDK, however, is ESM (`export { createWidget }`), which a classic
-// inline <script> cannot bind. So we build an IIFE global bundle
-// (window.FeedLogWidget) and paste it between two markers in the HTML. The
-// published npm package is unaffected — this global build is demo-only and
-// never lands in dist/.
+// The demo is a single self-contained HTML file that runs without a network
+// fetch for widget.js. We bundle the hosted runtime IIFE and expose a thin
+// window.FeedLogWidget shim over window.FeedLog so demo-host.html exercises
+// the exact same runtime path as production.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,22 +11,25 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const runtimePkg = JSON.parse(readFileSync(join(root, 'packages/widget-runtime/package.json'), 'utf8'))
 const htmlPath = join(root, 'playground', 'demo-host.html')
 const START = '/* FEEDLOG_SDK_START */'
 const END = '/* FEEDLOG_SDK_END */'
 
+const SHIM = 'window.FeedLogWidget={createWidget:function(o){window.FeedLog("init",o)},openWidget:function(){window.FeedLog("open")},closeWidget:function(){window.FeedLog("close")},updateWidget:function(o){window.FeedLog("update",o)}};'
+
 const outDir = mkdtempSync(join(tmpdir(), 'feedlog-demo-'))
 try {
   execFileSync('npx', [
-    'tsup', 'src/index.ts',
+    'tsup', 'packages/widget-runtime/src/runtime.ts',
     '--format', 'iife',
-    '--global-name', 'FeedLogWidget',
     '--minify',
     '--no-config',
+    `--define.__FEEDLOG_WIDGET_VERSION__=${JSON.stringify(runtimePkg.version)}`,
     '--out-dir', outDir,
   ], { cwd: root, stdio: 'inherit' })
 
-  const sdk = readFileSync(join(outDir, 'index.global.js'), 'utf8').trim()
+  const sdk = `${readFileSync(join(outDir, 'runtime.global.js'), 'utf8').trim()}\n${SHIM}`
   const html = readFileSync(htmlPath, 'utf8')
 
   const from = html.indexOf(START)

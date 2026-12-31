@@ -1,5 +1,5 @@
-import type { ExchangeResponse, WidgetConfig } from './types'
-import { closeBehavior, placement } from './display'
+import type { ExchangeResponse, WidgetConfig } from '../../../shared/types'
+import { closeBehavior, placement } from '../../../shared/display'
 
 /** Thrown by `unread` so the caller can tell "session is dead" from "network hiccup". */
 export class UnauthorizedError extends Error {

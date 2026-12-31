@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { panelPlacement } from '../src/position'
+import { panelPlacement } from '../packages/widget-runtime/src/position'
 
 const view = { left: 12, right: 1268, top: 12, bottom: 888 }
 

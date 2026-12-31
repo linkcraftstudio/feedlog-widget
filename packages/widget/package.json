@@ -1,0 +1,48 @@
+{
+  "name": "@feedlog/widget",
+  "version": "1.0.0",
+  "description": "Lightweight TypeScript loader for the FeedLog feedback & AI support widget. Zero runtime dependencies.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "author": "canghai118 <3394863+canghai118@users.noreply.github.com>",
+  "homepage": "https://github.com/linkcraftstudio/feedlog-widget#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linkcraftstudio/feedlog-widget.git",
+    "directory": "packages/widget"
+  },
+  "bugs": {
+    "url": "https://github.com/linkcraftstudio/feedlog-widget/issues"
+  },
+  "keywords": [
+    "feedlog",
+    "feedback",
+    "widget",
+    "embed",
+    "sdk"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
+    "dev": "tsup --watch",
+    "prepublishOnly": "npm run build"
+  }
+}

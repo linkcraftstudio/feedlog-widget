@@ -1,5 +1,5 @@
 import { localStore } from './storage'
-import type { Session } from './types'
+import type { Session } from '../../../shared/types'
 
 // Treat a session as spent slightly before its real deadline so a token that
 // dies mid-request never reaches the iframe.

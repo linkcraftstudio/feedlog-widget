@@ -1,14 +1,25 @@
-import { gzipSync } from 'node:zlib'
+import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { readFileSync, statSync } from 'node:fs'
 
-const file = 'dist/index.js'
-try {
-  const raw = statSync(file).size
-  const gzipped = gzipSync(readFileSync(file)).length
-  const kb = (n) => `${(n / 1024).toFixed(2)} KB`
-  console.log(`${file}  ${kb(raw)} raw  ${kb(gzipped)} gzip`)
+const files = [
+  ['@feedlog/widget (index.js)', 'packages/widget/dist/index.js'],
+  ['@feedlog/widget-runtime (widget.js)', 'packages/widget-runtime/dist/widget.js'],
+]
+const kb = (n) => `${(n / 1024).toFixed(2)} KB`
+
+let missing = false
+for (const [label, file] of files) {
+  try {
+    const content = readFileSync(file)
+    const raw = statSync(file).size
+    const gzipped = gzipSync(content).length
+    const brotli = brotliCompressSync(content).length
+    console.log(`${label.padEnd(36)}  ${kb(raw).padStart(9)} raw  ${kb(gzipped).padStart(9)} gzip  ${kb(brotli).padStart(9)} brotli`)
+  }
+  catch {
+    console.error(`${file} not found — run "pnpm build" first`)
+    missing = true
+  }
 }
-catch {
-  console.error(`${file} not found — run "pnpm build" first`)
-  process.exit(1)
-}
+
+if (missing) process.exit(1)

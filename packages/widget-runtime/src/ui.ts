@@ -1,7 +1,7 @@
-import type { LauncherCloseBehavior, LauncherPlacement, LauncherState, WidgetTheme } from './types'
+import type { LauncherCloseBehavior, LauncherState, ResolvedLauncherPlacement, WidgetTheme } from '../../../shared/types'
 import { messages, type WidgetLanguage } from './locale'
 import { clamp, panelPlacement, type DockedPosition } from './position'
-import { DEFAULT_WIDGET_Z_INDEX } from './display'
+import { DEFAULT_WIDGET_Z_INDEX } from '../../../shared/display'
 
 const HOST_ID = 'feedlog-widget'
 
@@ -344,7 +344,7 @@ export class WidgetUi {
   private theme: WidgetTheme = 'auto'
   private launcherStateHandler: ((state: LauncherState) => void) | null = null
   private positionHandler: ((position: DockedPosition) => void) | null = null
-  private placement: LauncherPlacement = { alignment: 'right', sideOffset: 20, bottomOffset: 20 }
+  private placement: ResolvedLauncherPlacement = { alignment: 'right', sideOffset: 20, bottomOffset: 20 }
   private docked: DockedPosition | null = null
   private dockedAnchor: { edge: 'top' | 'bottom', offset: number } | null = null
   private drag: { pointerId: number, x: number, y: number, left: number, top: number, moved: boolean } | null = null
@@ -682,7 +682,7 @@ export class WidgetUi {
     }
   }
 
-  setPlacement(value: LauncherPlacement, zIndex: number, position: DockedPosition | null = null): void {
+  setPlacement(value: ResolvedLauncherPlacement, zIndex: number, position: DockedPosition | null = null): void {
     this.root.style.setProperty('--z-index', String(zIndex))
     if (value.alignment === this.placement.alignment && value.sideOffset === this.placement.sideOffset
       && value.bottomOffset === this.placement.bottomOffset && position?.alignment === this.docked?.alignment
@@ -697,7 +697,7 @@ export class WidgetUi {
     this.layoutPosition()
   }
 
-  currentPlacement(): LauncherPlacement {
+  currentPlacement(): ResolvedLauncherPlacement {
     if (!this.docked) return { ...this.placement }
     const view = this.viewport()
     const rect = this.root.getBoundingClientRect()

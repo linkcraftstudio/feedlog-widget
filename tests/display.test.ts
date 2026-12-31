@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mergeDisplay, placement, validateDisplay } from '../src/display'
-import type { WidgetDisplayOptions } from '../src/types'
+import { mergeDisplay, placement, validateDisplay } from '../shared/display'
+import type { WidgetDisplayOptions } from '../shared/types'
 
 test('dashboard and host offsets above 200px reach layout unchanged', () => {
   for (const value of [0, 201, 2001, 10000, Number.MAX_SAFE_INTEGER]) {

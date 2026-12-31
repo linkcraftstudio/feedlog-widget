@@ -1,6 +1,5 @@
 // One-command demo dev loop: serve demo-host.html over http AND re-inline the
-// SDK whenever src/ changes. build-demo.mjs already runs its own tsup build, so
-// watching src/ and re-running it is all we need — no separate tsup --watch.
+// SDK whenever shared/ or packages/widget-runtime/src/ changes.
 import { spawn } from 'node:child_process'
 import { watch } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -8,7 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { startServer } from './serve-demo.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const srcDir = join(here, '..', 'src')
+const root = join(here, '..')
+const watchDirs = [
+  join(root, 'shared'),
+  join(root, 'packages', 'widget-runtime', 'src'),
+]
 const buildDemo = join(here, 'build-demo.mjs')
 
 function rebuild() {
@@ -28,14 +31,16 @@ let timer = null
 async function trigger() {
   if (building) { pending = true; return }
   building = true
-  console.log('[dev:demo] src changed → re-inlining SDK…')
+  console.log('[dev:demo] source changed → re-inlining SDK…')
   await rebuild()
   building = false
   if (pending) { pending = false; trigger() }
 }
-watch(srcDir, { recursive: true }, () => {
-  clearTimeout(timer)
-  timer = setTimeout(trigger, 150)
-})
+for (const dir of watchDirs) {
+  watch(dir, { recursive: true }, () => {
+    clearTimeout(timer)
+    timer = setTimeout(trigger, 150)
+  })
+}
 
-console.log('[dev:demo] watching src/ — edit the SDK and refresh the browser')
+console.log('[dev:demo] watching shared/ and packages/widget-runtime/src/ — edit the SDK and refresh the browser')

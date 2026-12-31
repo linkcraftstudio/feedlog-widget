@@ -3,17 +3,17 @@ import { AuthManager } from './auth'
 import { consumeLoginPending } from './login-marker'
 import { SessionCache } from './session-cache'
 import { sessionStore } from './storage'
-import { closeBehavior, DEFAULT_WIDGET_Z_INDEX, launcherState, mergeDisplay, placement, restoredLauncherState } from './display'
+import { closeBehavior, DEFAULT_WIDGET_Z_INDEX, launcherState, mergeDisplay, placement, restoredLauncherState } from '../../../shared/display'
 import { readPosition, type DockedPosition } from './position'
-import type { AuthReason, InboundMessage, LauncherCloseBehavior, LauncherPlacement, LauncherState, WidgetDisplayOptions, WidgetOptions, WidgetTheme } from './types'
+import type { AuthReason, InboundMessage, LauncherCloseBehavior, LauncherState, ResolvedLauncherPlacement, WidgetDisplayOptionsBase, WidgetOptionsBase, WidgetTheme } from '../../../shared/types'
 import { WidgetUi } from './ui'
 import { UnreadTracker } from './unread'
 import { extractEmbedPathLocale, resolveLocale, type WidgetLanguage } from './locale'
 
-export interface BootOptions extends WidgetOptions {
+export interface BootOptions extends WidgetOptionsBase {
   origin: string
-  theme: NonNullable<WidgetOptions['theme']>
-  /** Same-origin path of the hosted embed page; defaults resolved in index.ts. */
+  theme: NonNullable<WidgetOptionsBase['theme']>
+  /** Same-origin path of the hosted embed page; defaults resolved in runtime-core. */
   embedPath: string
 }
 
@@ -49,7 +49,7 @@ export class Widget {
   private readonly unread: UnreadTracker
   /** The token the mounted iframe was built with — `null` means a signed-out frame. */
   private frameToken: string | null = null
-  private display: WidgetDisplayOptions
+  private display: WidgetDisplayOptionsBase
   private readonly preferenceKey: string
   private readonly positionKey: string
   private position: DockedPosition | null
@@ -72,7 +72,7 @@ export class Widget {
   private stateSequence = 0
   private stateRequest: { id: string, resolve: (state: unknown) => void } | null = null
 
-  constructor(private readonly options: BootOptions, private readonly ui: WidgetUi, private readonly defaults: LauncherPlacement, behavior: LauncherCloseBehavior = 'collapse') {
+  constructor(private readonly options: BootOptions, private readonly ui: WidgetUi, private readonly defaults: ResolvedLauncherPlacement, behavior: LauncherCloseBehavior = 'collapse') {
     this.display = mergeDisplay({}, options)
     this.preferenceKey = `feedlog:widget:launcher:${options.baseUrl}`
     this.positionKey = `feedlog:widget:position:${options.baseUrl}`
@@ -164,7 +164,7 @@ export class Widget {
     this.ui.closePanel(false)
   }
 
-  update(options: WidgetDisplayOptions): void {
+  update(options: WidgetDisplayOptionsBase): void {
     const movesLauncher = options.launcher?.alignment !== undefined || options.launcher?.bottomOffset !== undefined || options.launcher?.sideOffset !== undefined
     if (movesLauncher && this.position) {
       this.display = mergeDisplay(this.display, { launcher: this.ui.currentPlacement() })
